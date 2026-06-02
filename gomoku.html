@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1a1a2e">
+    <title>五子棋</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            color: #fff;
+            touch-action: none;
+        }
+        #app {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            padding: 8px;
+        }
+        h1 {
+            font-size: 1.3rem;
+            margin-bottom: 6px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        .settings {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 6px;
+            justify-content: center;
+            align-items: center;
+            max-width: 100%;
+        }
+        .setting-group {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            background: rgba(255,255,255,0.08);
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+        .setting-group label {
+            font-size: 0.75rem;
+            color: #aaa;
+        }
+        select, button {
+            padding: 4px 8px;
+            font-size: 0.8rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            background: #0f3460;
+            color: #fff;
+        }
+        .score-board {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 4px;
+            font-size: 0.85rem;
+        }
+        .score-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .score-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+        }
+        .score-dot.black { background: #000; }
+        .score-dot.white { background: #fff; }
+        .info {
+            margin-bottom: 4px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 24px;
+        }
+        .thinking {
+            color: #ffd700;
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        #board-wrap {
+            position: relative;
+            border-radius: 4px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+            flex-shrink: 0;
+        }
+        #board {
+            background: #dcb35c;
+            border-radius: 4px;
+            display: block;
+            touch-action: none;
+        }
+        .buttons {
+            margin-top: 8px;
+            display: flex;
+            gap: 10px;
+        }
+        .btn-primary {
+            background: #e94560;
+            color: #fff;
+        }
+        .btn-secondary {
+            background: #0f3460;
+            color: #fff;
+        }
+        #winner {
+            margin-top: 6px;
+            font-size: 1rem;
+            font-weight: bold;
+            color: #ffd700;
+            min-height: 24px;
+        }
+        /* 竖屏小屏幕适配 */
+        @media (max-height: 700px) {
+            h1 { font-size: 1.1rem; margin-bottom: 4px; }
+            .settings { margin-bottom: 4px; }
+            .score-board { margin-bottom: 2px; }
+            .info { margin-bottom: 2px; font-size: 0.8rem; }
+            .buttons { margin-top: 6px; }
+            #winner { margin-top: 4px; font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <h1>五子棋</h1>
+        <div class="settings">
+            <div class="setting-group">
+                <label>模式</label>
+                <select id="mode-select">
+                    <option value="pve" selected>人机</option>
+                    <option value="pvp">双人</option>
+                </select>
+            </div>
+            <div class="setting-group" id="difficulty-group">
+                <label>难度</label>
+                <select id="difficulty-select">
+                    <option value="easy">简单</option>
+                    <option value="normal" selected>普通</option>
+                    <option value="hard">困难</option>
+                    <option value="crazy">疯狂</option>
+                </select>
+            </div>
+            <div class="setting-group" id="first-group">
+                <label>先手</label>
+                <select id="first-select">
+                    <option value="player" selected>玩家</option>
+                    <option value="ai">电脑</option>
+                </select>
+            </div>
+        </div>
+        <div class="score-board">
+            <div class="score-item">
+                <span class="score-dot black"></span>
+                <span>黑: <span id="black-score">0</span></span>
+            </div>
+            <div class="score-item">
+                <span class="score-dot white"></span>
+                <span>白: <span id="white-score">0</span></span>
+            </div>
+        </div>
+        <div class="info" id="info">点击棋盘开始</div>
+        <div id="board-wrap">
+            <canvas id="board"></canvas>
+        </div>
+        <div id="winner"></div>
+        <div class="buttons">
+            <button id="undo" class="btn-secondary">悔棋</button>
+            <button id="restart" class="btn-primary">重新开始</button>
+        </div>
+    </div>
+
+<script>
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const SIZE = 15;
+const app = document.getElementById('app');
+
+let CELL, PADDING, RADIUS;
+let board = [];
+let currentPlayer = 1;
+let gameOver = false;
+let history = [];
+let blackScore = 0;
+let whiteScore = 0;
+let isAIThinking = false;
+let mode = 'pve';
+let difficulty = 'normal';
+let aiPlayer = 2;
+let humanPlayer = 1;
+
+const DIRECTIONS = [[1,0],[0,1],[1,1],[1,-1]];
+const SCORES = { FIVE: 100000, OPEN_FOUR: 10000, CLOSED_FOUR: 1000, OPEN_THREE: 1000, SLEEP_THREE: 100, OPEN_TWO: 100, SLEEP_TWO: 10 };
+
+function resizeBoard() {
+    const wrap = document.getElementById('board-wrap');
+    const appHeight = app.clientHeight;
+    const appWidth = app.clientWidth;
+    const headerHeight = appHeight - wrap.offsetTop - 60; // 留出按钮空间
+
+    // 取较小值确保棋盘能放下
+    const maxSize = Math.min(appWidth - 16, headerHeight - 10, 600);
+    const size = Math.max(280, Math.floor(maxSize));
+
+    canvas.width = size;
+    canvas.height = size;
+    CELL = Math.floor((size - 20) / (SIZE - 1));
+    PADDING = Math.floor((size - CELL * (SIZE - 1)) / 2);
+    RADIUS = CELL * 0.4;
+
+    drawBoard();
+}
+
+function initBoard() {
+    board = Array.from({length: SIZE}, () => Array(SIZE).fill(0));
+    mode = document.getElementById('mode-select').value;
+    difficulty = document.getElementById('difficulty-select').value;
+    const first = document.getElementById('first-select').value;
+
+    if (mode === 'pve') {
+        aiPlayer = first === 'ai' ? 1 : 2;
+        humanPlayer = first === 'ai' ? 2 : 1;
+    }
+
+    currentPlayer = 1;
+    gameOver = false;
+    history = [];
+    isAIThinking = false;
+    document.getElementById('winner').textContent = '';
+    resizeBoard();
+    updateInfo();
+
+    if (mode === 'pve' && aiPlayer === 1) {
+        setTimeout(() => aiMove(), 300);
+    }
+}
+
+function drawBoard() {
+    const size = canvas.width;
+    ctx.fillStyle = '#dcb35c';
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.strokeStyle = '#444';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < SIZE; i++) {
+        const pos = PADDING + i * CELL;
+        ctx.beginPath();
+        ctx.moveTo(pos, PADDING);
+        ctx.lineTo(pos, PADDING + (SIZE-1)*CELL);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(PADDING, pos);
+        ctx.lineTo(PADDING + (SIZE-1)*CELL, pos);
+        ctx.stroke();
+    }
+
+    const stars = [[3,3],[3,11],[7,7],[11,3],[11,11]];
+    ctx.fillStyle = '#333';
+    for (const [x,y] of stars) {
+        ctx.beginPath();
+        ctx.arc(PADDING+x*CELL, PADDING+y*CELL, Math.max(2, CELL*0.1), 0, Math.PI*2);
+        ctx.fill();
+    }
+
+    for (let i = 0; i < SIZE; i++) {
+        for (let j = 0; j < SIZE; j++) {
+            if (board[i][j] !== 0) drawPiece(i, j, board[i][j]);
+        }
+    }
+
+    if (history.length > 0) {
+        const last = history[history.length-1];
+        ctx.strokeStyle = '#e94560';
+        ctx.lineWidth = Math.max(1, CELL * 0.05);
+        ctx.beginPath();
+        ctx.arc(PADDING+last.x*CELL, PADDING+last.y*CELL, RADIUS+3, 0, Math.PI*2);
+        ctx.stroke();
+    }
+}
+
+function drawPiece(x, y, player) {
+    const cx = PADDING + x*CELL;
+    const cy = PADDING + y*CELL;
+    const grad = ctx.createRadialGradient(cx-CELL*0.08, cy-CELL*0.08, CELL*0.05, cx, cy, RADIUS);
+    if (player === 1) {
+        grad.addColorStop(0, '#555');
+        grad.addColorStop(1, '#000');
+    } else {
+        grad.addColorStop(0, '#fff');
+        grad.addColorStop(1, '#ccc');
+    }
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, RADIUS, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = player === 1 ? '#000' : '#999';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+}
+
+function checkWin(x, y, player) {
+    for (const [dx,dy] of DIRECTIONS) {
+        let count = 1;
+        let i = x+dx, j = y+dy;
+        while (i>=0 && i<SIZE && j>=0 && j<SIZE && board[i][j]===player) { count++; i+=dx; j+=dy; }
+        i = x-dx; j = y-dy;
+        while (i>=0 && i<SIZE && j>=0 && j<SIZE && board[i][j]===player) { count++; i-=dx; j-=dy; }
+        if (count >= 5) return true;
+    }
+    return false;
+}
+
+function updateInfo() {
+    const info = document.getElementById('info');
+    if (gameOver) { info.innerHTML = '游戏结束'; return; }
+    if (mode === 'pve') {
+        if (isAIThinking) info.innerHTML = '<span class="thinking">🤖 思考中...</span>';
+        else {
+            const name = currentPlayer === humanPlayer ? '玩家' : '电脑';
+            const color = currentPlayer === 1 ? '黑' : '白';
+            info.textContent = `${name} (${color})`;
+        }
+    } else {
+        info.textContent = currentPlayer === 1 ? '黑方' : '白方';
+    }
+}
+
+function getCandidates() {
+    const candidates = [];
+    const used = new Set();
+    if (history.length === 0) return [[7,7]];
+    for (let x = 0; x < SIZE; x++) {
+        for (let y = 0; y < SIZE; y++) {
+            if (board[x][y] !== 0) {
+                for (let dx = -2; dx <= 2; dx++) {
+                    for (let dy = -2; dy <= 2; dy++) {
+                        const nx = x+dx, ny = y+dy;
+                        if (nx>=0 && nx<SIZE && ny>=0 && ny<SIZE && board[nx][ny]===0) {
+                            const key = nx+','+ny;
+                            if (!used.has(key)) { used.add(key); candidates.push([nx,ny]); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return candidates.length > 0 ? candidates : [[7,7]];
+}
+
+function evaluateLineArray(arr, player) {
+    const opponent = player === 1 ? 2 : 1;
+    let score = 0;
+    for (let i = 0; i < arr.length; ) {
+        if (arr[i] !== player) { i++; continue; }
+        let count = 1, j = i+1;
+        while (j < arr.length && arr[j] === player) { count++; j++; }
+        let leftOpen = (i > 0 && arr[i-1] === 0);
+        let rightOpen = (j < arr.length && arr[j] === 0);
+        if (count >= 5) score += SCORES.FIVE;
+        else if (count === 4) {
+            if (leftOpen && rightOpen) score += SCORES.OPEN_FOUR;
+            else if (leftOpen || rightOpen) score += SCORES.CLOSED_FOUR;
+        } else if (count === 3) {
+            if (leftOpen && rightOpen) score += SCORES.OPEN_THREE;
+            else if (leftOpen || rightOpen) score += SCORES.SLEEP_THREE;
+        } else if (count === 2) {
+            if (leftOpen && rightOpen) score += SCORES.OPEN_TWO;
+            else if (leftOpen || rightOpen) score += SCORES.SLEEP_TWO;
+        }
+        i = j;
+    }
+    return score;
+}
+
+function evaluate(board, player) {
+    const opponent = player === 1 ? 2 : 1;
+    let myScore = 0, opScore = 0;
+    for (let y = 0; y < SIZE; y++) {
+        const line = []; for (let x = 0; x < SIZE; x++) line.push(board[x][y]);
+        myScore += evaluateLineArray(line, player);
+        opScore += evaluateLineArray(line, opponent);
+    }
+    for (let x = 0; x < SIZE; x++) {
+        const line = []; for (let y = 0; y < SIZE; y++) line.push(board[x][y]);
+        myScore += evaluateLineArray(line, player);
+        opScore += evaluateLineArray(line, opponent);
+    }
+    for (let sum = 0; sum <= 2*(SIZE-1); sum++) {
+        const line = []; for (let x = 0; x < SIZE; x++) { const y = sum-x; if (y>=0 && y<SIZE) line.push(board[x][y]); }
+        if (line.length >= 5) { myScore += evaluateLineArray(line, player); opScore += evaluateLineArray(line, opponent); }
+    }
+    for (let diff = -(SIZE-1); diff <= SIZE-1; diff++) {
+        const line = []; for (let x = 0; x < SIZE; x++) { const y = x-diff; if (y>=0 && y<SIZE) line.push(board[x][y]); }
+        if (line.length >= 5) { myScore += evaluateLineArray(line, player); opScore += evaluateLineArray(line, opponent); }
+    }
+    return myScore - opScore * 0.8;
+}
+
+function quickEvaluate(board, x, y, player) {
+    let score = 0;
+    const opponent = player === 1 ? 2 : 1;
+    for (const [dx,dy] of DIRECTIONS) {
+        let count = 1, empty = 0;
+        let i = x+dx, j = y+dy;
+        while (i>=0 && i<SIZE && j>=0 && j<SIZE && board[i][j]===player) { count++; i+=dx; j+=dy; }
+        if (i>=0 && i<SIZE && j>=0 && j<SIZE && board[i][j]===0) empty++;
+        i = x-dx; j = y-dy;
+        while (i>=0 && i<SIZE && j>=0 && j<SIZE && board[i][j]===player) { count++; i-=dx; j-=dy; }
+        if (i>=0 && i<SIZE && j>=0 && j<SIZE && board[i][j]===0) empty++;
+        if (count >= 5) score += SCORES.FIVE;
+        else if (count === 4 && empty >= 1) score += SCORES.OPEN_FOUR;
+        else if (count === 3 && empty === 2) score += SCORES.OPEN_THREE;
+        else if (count === 3 && empty === 1) score += SCORES.SLEEP_THREE;
+        else if (count === 2 && empty === 2) score += SCORES.OPEN_TWO;
+
+        count = 1; empty = 0;
+        i = x+dx; j = y+dy;
+        while (i>=0 && i<SIZE && j>=0 && j<SIZE && board[i][j]===opponent) { count++; i+=dx; j+=dy; }
+        if (i>=0 && i<SIZE && j>=0 && j<SIZE && board[i][j]===0) empty++;
+        i = x-dx; j = y-dy;
+        while (i>=0 && i<SIZE && j>=0 && j<SIZE && board[i][j]===opponent) { count++; i-=dx; j-=dy; }
+        if (i>=0 && i<SIZE && j>=0 && j<SIZE && board[i][j]===0) empty++;
+        if (count >= 5) score += SCORES.FIVE * 0.9;
+        else if (count === 4 && empty >= 1) score += SCORES.OPEN_FOUR * 0.9;
+        else if (count === 3 && empty === 2) score += SCORES.OPEN_THREE * 0.9;
+        else if (count === 3 && empty === 1) score += SCORES.SLEEP_THREE * 0.5;
+    }
+    return score;
+}
+
+function checkImmediateThreat(board) {
+    for (let x = 0; x < SIZE; x++) {
+        for (let y = 0; y < SIZE; y++) {
+            if (board[x][y] !== 0) continue;
+            board[x][y] = aiPlayer;
+            const win = checkWin(x, y, aiPlayer);
+            board[x][y] = 0;
+            if (win) return [x,y];
+        }
+    }
+    for (let x = 0; x < SIZE; x++) {
+        for (let y = 0; y < SIZE; y++) {
+            if (board[x][y] !== 0) continue;
+            board[x][y] = humanPlayer;
+            const win = checkWin(x, y, humanPlayer);
+            board[x][y] = 0;
+            if (win) return [x,y];
+        }
+    }
+    return null;
+}
+
+function minimax(board, depth, alpha, beta, maximizing, player) {
+    if (depth === 0) return evaluate(board, aiPlayer);
+    const opponent = player === 1 ? 2 : 1;
+    const candidates = getCandidates();
+    const scored = candidates.map(([x,y]) => {
+        board[x][y] = maximizing ? aiPlayer : humanPlayer;
+        const s = evaluate(board, aiPlayer);
+        board[x][y] = 0;
+        return {x,y,score:s};
+    });
+    scored.sort((a,b) => maximizing ? b.score - a.score : a.score - b.score);
+    const limit = difficulty === 'crazy' ? 12 : 8;
+    const limited = scored.slice(0, limit);
+
+    if (maximizing) {
+        let maxEval = -Infinity;
+        for (const {x,y} of limited) {
+            board[x][y] = aiPlayer;
+            if (checkWin(x,y,aiPlayer)) { board[x][y] = 0; return SCORES.FIVE * 10; }
+            const eval_ = minimax(board, depth-1, alpha, beta, false, opponent);
+            board[x][y] = 0;
+            maxEval = Math.max(maxEval, eval_);
+            alpha = Math.max(alpha, eval_);
+            if (beta <= alpha) break;
+        }
+        return maxEval;
+    } else {
+        let minEval = Infinity;
+        for (const {x,y} of limited) {
+            board[x][y] = humanPlayer;
+            if (checkWin(x,y,humanPlayer)) { board[x][y] = 0; return -SCORES.FIVE * 10; }
+            const eval_ = minimax(board, depth-1, alpha, beta, true, opponent);
+            board[x][y] = 0;
+            minEval = Math.min(minEval, eval_);
+            beta = Math.min(beta, eval_);
+            if (beta <= alpha) break;
+        }
+        return minEval;
+    }
+}
+
+function aiMove() {
+    if (gameOver) return;
+    isAIThinking = true;
+    updateInfo();
+    drawBoard();
+
+    setTimeout(() => {
+        let move = null;
+        const threat = checkImmediateThreat(board);
+        if (threat) move = threat;
+        else {
+            switch (difficulty) {
+                case 'easy': move = aiMoveEasy(); break;
+                case 'normal': move = aiMoveNormal(); break;
+                case 'hard': move = aiMoveMinimax(2); break;
+                case 'crazy': move = aiMoveMinimax(3); break;
+            }
+        }
+        if (move) {
+            const [x,y] = move;
+            board[x][y] = aiPlayer;
+            history.push({x,y,player:aiPlayer});
+            drawBoard();
+            if (checkWin(x,y,aiPlayer)) {
+                gameOver = true;
+                document.getElementById('winner').textContent = '🤖 电脑获胜！';
+                if (aiPlayer===1) { blackScore++; document.getElementById('black-score').textContent=blackScore; }
+                else { whiteScore++; document.getElementById('white-score').textContent=whiteScore; }
+            } else if (history.length === SIZE*SIZE) {
+                gameOver = true;
+                document.getElementById('winner').textContent = '平局！';
+            } else {
+                currentPlayer = humanPlayer;
+            }
+        }
+        isAIThinking = false;
+        updateInfo();
+    }, 100);
+}
+
+function aiMoveEasy() {
+    const candidates = getCandidates();
+    const scored = candidates.map(([x,y]) => ({x,y,score:quickEvaluate(board,x,y,aiPlayer)}));
+    scored.sort((a,b) => b.score - a.score);
+    const topN = scored.slice(0, Math.min(5, scored.length));
+    const pick = topN[Math.floor(Math.random()*topN.length)];
+    return [pick.x, pick.y];
+}
+function aiMoveNormal() {
+    const candidates = getCandidates();
+    let best = null, bestScore = -Infinity;
+    for (const [x,y] of candidates) {
+        const s = quickEvaluate(board,x,y,aiPlayer);
+        if (s > bestScore) { bestScore = s; best = [x,y]; }
+    }
+    return best;
+}
+function aiMoveMinimax(depth) {
+    const candidates = getCandidates();
+    let best = null, bestScore = -Infinity;
+    const scored = candidates.map(([x,y]) => {
+        board[x][y] = aiPlayer;
+        const s = evaluate(board, aiPlayer);
+        board[x][y] = 0;
+        return {x,y,score:s};
+    });
+    scored.sort((a,b) => b.score - a.score);
+    const limit = difficulty === 'crazy' ? 12 : 8;
+    const limited = scored.slice(0, limit);
+    for (const {x,y} of limited) {
+        board[x][y] = aiPlayer;
+        const score = minimax(board, depth-1, -Infinity, Infinity, false, humanPlayer);
+        board[x][y] = 0;
+        if (score > bestScore) { bestScore = score; best = [x,y]; }
+    }
+    return best;
+}
+
+function handleClick(e) {
+    if (gameOver || isAIThinking) return;
+    if (mode === 'pve' && currentPlayer !== humanPlayer) return;
+
+    const rect = canvas.getBoundingClientRect();
+    let clientX, clientY;
+    if (e.touches && e.touches.length > 0) {
+        clientX = e.touches[0].clientX;
+        clientY = e.touches[0].clientY;
+    } else {
+        clientX = e.clientX;
+        clientY = e.clientY;
+    }
+
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const col = Math.round((x - PADDING) / CELL);
+    const row = Math.round((y - PADDING) / CELL);
+
+    if (col < 0 || col >= SIZE || row < 0 || row >= SIZE) return;
+    if (board[col][row] !== 0) return;
+
+    board[col][row] = currentPlayer;
+    history.push({x:col, y:row, player:currentPlayer});
+    drawBoard();
+
+    if (checkWin(col, row, currentPlayer)) {
+        gameOver = true;
+        const name = mode === 'pve' ? '玩家' : (currentPlayer===1?'黑方':'白方');
+        document.getElementById('winner').textContent = `🎉 ${name} 获胜！`;
+        if (currentPlayer===1) { blackScore++; document.getElementById('black-score').textContent=blackScore; }
+        else { whiteScore++; document.getElementById('white-score').textContent=whiteScore; }
+        updateInfo();
+        return;
+    }
+    if (history.length === SIZE*SIZE) {
+        gameOver = true;
+        document.getElementById('winner').textContent = '平局！';
+        updateInfo();
+        return;
+    }
+
+    currentPlayer = currentPlayer === 1 ? 2 : 1;
+    updateInfo();
+    if (mode === 'pve' && currentPlayer === aiPlayer) aiMove();
+}
+
+function undo() {
+    if (history.length === 0 || gameOver) return;
+    if (mode === 'pve') {
+        if (history.length >= 2) {
+            const last1 = history.pop(); board[last1.x][last1.y] = 0;
+            const last2 = history.pop(); board[last2.x][last2.y] = 0;
+        } else if (history.length === 1) {
+            const last = history.pop(); board[last.x][last.y] = 0;
+        }
+        currentPlayer = humanPlayer;
+    } else {
+        const last = history.pop(); board[last.x][last.y] = 0;
+        currentPlayer = last.player;
+    }
+    updateInfo();
+    drawBoard();
+}
+
+document.getElementById('mode-select').addEventListener('change', (e) => {
+    const diff = document.getElementById('difficulty-group');
+    const first = document.getElementById('first-group');
+    if (e.target.value === 'pvp') { diff.style.display = 'none'; first.style.display = 'none'; }
+    else { diff.style.display = 'flex'; first.style.display = 'flex'; }
+    initBoard();
+});
+document.getElementById('difficulty-select').addEventListener('change', () => difficulty = document.getElementById('difficulty-select').value);
+document.getElementById('first-select').addEventListener('change', initBoard);
+canvas.addEventListener('click', handleClick);
+canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleClick(e); }, {passive:false});
+document.getElementById('restart').addEventListener('click', initBoard);
+document.getElementById('undo').addEventListener('click', undo);
+
+window.addEventListener('resize', () => { resizeBoard(); });
+window.addEventListener('orientationchange', () => { setTimeout(resizeBoard, 200); });
+
+initBoard();
+</script>
+</body>
+</html>
